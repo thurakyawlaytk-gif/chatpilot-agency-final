@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
-import { SESSION_COOKIE, verifySession } from "@/lib/auth/session";
+import { SESSION_COOKIE } from "@/lib/auth/session";
 
-const PUBLIC_PATHS = ["/", "/pricing", "/apply", "/login"];
+const PUBLIC_PATHS = ["/", "/pricing", "/apply", "/login", "/admin/login"];
 
 function isPublicPath(pathname: string) {
   return PUBLIC_PATHS.some((route) => pathname === route || pathname.startsWith(`${route}/`));
@@ -13,27 +13,18 @@ export function proxy(request: NextRequest) {
     return NextResponse.next();
   }
 
-  const token = request.cookies.get(SESSION_COOKIE)?.value;
-  const session = token ? verifySession(token) : null;
+  const hasSession = Boolean(request.cookies.get(SESSION_COOKIE)?.value);
 
   if (isPublicPath(pathname)) {
     return NextResponse.next();
   }
 
-  if (!session) {
+  if (!hasSession && pathname.startsWith("/admin")) {
+    return NextResponse.redirect(new URL("/admin/login", request.url));
+  }
+
+  if (!hasSession && pathname.startsWith("/app")) {
     return NextResponse.redirect(new URL("/login", request.url));
-  }
-
-  if (pathname.startsWith("/admin") && session.role !== "admin") {
-    return NextResponse.redirect(new URL("/app", request.url));
-  }
-
-  if (pathname.startsWith("/app/founderpilot") && session.plan !== "founderpilot") {
-    return NextResponse.redirect(new URL("/app/bizpilot", request.url));
-  }
-
-  if (pathname.startsWith("/app/bizpilot") && session.isExpired) {
-    return NextResponse.redirect(new URL("/pricing", request.url));
   }
 
   return NextResponse.next();
