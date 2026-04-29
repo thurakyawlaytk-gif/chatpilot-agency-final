@@ -3,8 +3,9 @@
 :root {
   --bg: #060b12;
   --bg-soft: #0b1822;
+  --bg-panel: #0e1a26;
   --jade: #22c58b;
-  --jade-soft: #7ff2cc;
+  --mint: #7ff2cc;
   --gold: #d8b66a;
   --text: #d7ecf5;
   --muted: #8ea5b0;
@@ -12,16 +13,51 @@
 
 body {
   background:
-    radial-gradient(circle at 10% 0%, rgba(34, 197, 139, 0.16), transparent 30%),
-    radial-gradient(circle at 100% 100%, rgba(216, 182, 106, 0.08), transparent 35%),
+    radial-gradient(circle at 10% 0%, rgba(34, 197, 139, 0.14), transparent 32%),
+    radial-gradient(circle at 100% 100%, rgba(216, 182, 106, 0.06), transparent 36%),
     linear-gradient(to bottom right, var(--bg), #02060c);
   color: var(--text);
   min-height: 100vh;
+  font-feature-settings: "ss01" on, "ss02" on;
 }
 
 .glass-card {
-  background: rgba(13, 24, 36, 0.7);
+  background: linear-gradient(160deg, rgba(13, 24, 36, 0.72), rgba(10, 18, 28, 0.64));
   backdrop-filter: blur(14px);
   border: 1px solid rgba(127, 242, 204, 0.14);
   border-radius: 1rem;
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.04),
+    0 10px 30px rgba(4, 8, 16, 0.35);
+}
+
+.heading-xl {
+  font-size: clamp(2rem, 5vw, 3.2rem);
+  line-height: 1.1;
+  letter-spacing: -0.02em;
+  font-weight: 700;
+}
+
+.heading-lg {
+  font-size: clamp(1.5rem, 3.2vw, 2rem);
+  line-height: 1.2;
+  letter-spacing: -0.015em;
+  font-weight: 650;
+}
+
+.subtle-grid {
+  background-image:
+    linear-gradient(rgba(255, 255, 255, 0.03) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(255, 255, 255, 0.03) 1px, transparent 1px);
+  background-size: 32px 32px;
+}
+
+.premium-scroll::-webkit-scrollbar {
+  width: 10px;
+  height: 10px;
+}
+
+.premium-scroll::-webkit-scrollbar-thumb {
+  background: rgba(127, 242, 204, 0.2);
+  border-radius: 999px;
 }

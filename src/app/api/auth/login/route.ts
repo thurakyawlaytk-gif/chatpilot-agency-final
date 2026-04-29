@@ -2,7 +2,7 @@ import { NextResponse } from "next/server";
 import { z } from "zod";
 import bcrypt from "bcryptjs";
 import { attachSessionCookie } from "@/lib/auth/cookies";
-import { findUserByUsername } from "@/lib/users/mock-store";
+import { findUserByUsername } from "@/db/repositories/users";
 
 const loginSchema = z.object({
   username: z.string().min(3),
@@ -15,7 +15,7 @@ export async function POST(request: Request) {
     return NextResponse.json({ error: "Invalid credentials payload" }, { status: 400 });
   }
 
-  const user = findUserByUsername(parsed.data.username);
+  const user = await findUserByUsername(parsed.data.username);
   if (!user) {
     return NextResponse.json({ error: "Invalid username or password" }, { status: 401 });
   }

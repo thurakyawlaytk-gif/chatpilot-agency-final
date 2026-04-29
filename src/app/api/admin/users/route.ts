@@ -2,7 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
 import { hashPassword } from "@/lib/auth/password";
 import { requireAdmin } from "@/lib/auth/api-guards";
-import { createUser, findUserByUsername, listUsers } from "@/lib/users/mock-store";
+import { createUser, listUsers, userExistsByEmailOrUsername } from "@/db/repositories/users";
 
 const createSchema = z.object({
   name: z.string().min(2),
@@ -18,7 +18,9 @@ const createSchema = z.object({
   notes: z.string().default(""),
 });
 
-function sanitizeUser(user: ReturnType<typeof createUser>) {
+type UserRecord = Awaited<ReturnType<typeof createUser>>;
+
+function sanitizeUser(user: UserRecord) {
   const { passwordHash, ...safeUser } = user;
   return safeUser;
 }
@@ -26,7 +28,8 @@ function sanitizeUser(user: ReturnType<typeof createUser>) {
 export async function GET(request: NextRequest) {
   const guard = requireAdmin(request);
   if ("error" in guard) return guard.error;
-  return NextResponse.json({ users: listUsers().map(sanitizeUser) });
+  const rows = await listUsers();
+  return NextResponse.json({ users: rows.map(sanitizeUser) });
 }
 
 export async function POST(request: NextRequest) {
@@ -38,12 +41,13 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({ error: "Invalid payload", issues: parsed.error.issues }, { status: 400 });
   }
 
-  if (findUserByUsername(parsed.data.username)) {
-    return NextResponse.json({ error: "Username already exists" }, { status: 409 });
+  const exists = await userExistsByEmailOrUsername(parsed.data.email, parsed.data.username);
+  if (exists) {
+    return NextResponse.json({ error: "Email or username already exists" }, { status: 409 });
   }
 
   const passwordHash = await hashPassword(parsed.data.password);
-  const created = createUser({ ...parsed.data, passwordHash });
+  const created = await createUser({ ...parsed.data, passwordHash });
   return NextResponse.json({
     ok: true,
     user: sanitizeUser(created),

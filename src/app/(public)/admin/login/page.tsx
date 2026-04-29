@@ -4,6 +4,8 @@ import { FormEvent, useState } from "react";
 import { useRouter } from "next/navigation";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
+import { Alert } from "@/components/ui/alert";
+import { Input } from "@/components/ui/input";
 
 export default function AdminLoginPage() {
   const router = useRouter();
@@ -32,23 +34,15 @@ export default function AdminLoginPage() {
   }
 
   return (
-    <main className="mx-auto flex min-h-[80vh] max-w-md items-center px-4">
-      <Card title="Admin Login" description="ChatPilot control panel access." className="w-full">
+    <main className="mx-auto flex min-h-[84vh] max-w-md items-center px-4">
+      <Card title="Admin Control Center" description="Internal access for ChatPilot operations." className="w-full border-amber-300/25">
+        <div className="mb-4 rounded-xl border border-amber-300/20 bg-amber-400/10 px-3 py-2 text-xs text-amber-100">
+          Restricted area: authorized admin users only.
+        </div>
         <form className="space-y-3" onSubmit={onSubmit}>
-          <input
-            className="w-full rounded-lg border border-emerald-200/15 bg-slate-900/60 px-3 py-2 text-sm"
-            placeholder="Admin username"
-            value={username}
-            onChange={(e) => setUsername(e.target.value)}
-          />
-          <input
-            className="w-full rounded-lg border border-emerald-200/15 bg-slate-900/60 px-3 py-2 text-sm"
-            placeholder="Password"
-            type="password"
-            value={password}
-            onChange={(e) => setPassword(e.target.value)}
-          />
-          {error ? <p className="text-sm text-rose-300">{error}</p> : null}
+          <Input placeholder="Admin username" value={username} onChange={(e) => setUsername(e.target.value)} />
+          <Input placeholder="Password" type="password" value={password} onChange={(e) => setPassword(e.target.value)} />
+          {error ? <Alert tone="error">{error}</Alert> : null}
           <Button type="submit" className="w-full">{loading ? "Signing in..." : "Sign in as Admin"}</Button>
         </form>
       </Card>

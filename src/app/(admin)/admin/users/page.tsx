@@ -1,8 +1,15 @@
 "use client";
 
 import { FormEvent, useEffect, useMemo, useState } from "react";
+import { SectionHeader } from "@/components/layout/page";
+import { Alert } from "@/components/ui/alert";
+import { Badge } from "@/components/ui/badge";
 import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
+import { Input, Textarea } from "@/components/ui/input";
+import { Select } from "@/components/ui/select";
+import { EmptyState, LoadingState, StatCard } from "@/components/ui/state";
+import { Table, TBody, THead } from "@/components/ui/table";
 
 type UserRow = {
   id: string;
@@ -60,6 +67,15 @@ export default function AdminUsersPage() {
   const [createdCredential, setCreatedCredential] = useState<{ username: string; password: string } | null>(null);
 
   const hasUsers = useMemo(() => users.length > 0, [users.length]);
+  const stats = useMemo(
+    () => ({
+      total: users.length,
+      biz: users.filter((u) => u.plan === "bizpilot").length,
+      founder: users.filter((u) => u.plan === "founderpilot").length,
+      active: users.filter((u) => u.status === "active").length,
+    }),
+    [users],
+  );
 
   async function fetchUsers() {
     const res = await fetch("/api/admin/users");
@@ -120,43 +136,94 @@ export default function AdminUsersPage() {
 
   return (
     <div className="space-y-4">
-      <Card title="Create User" description="Create BizPilot or FounderPilot user credentials manually.">
+      <SectionHeader eyebrow="Admin" title="User management" description="Create users, assign plans, and control subscription status." />
+
+      <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+        <StatCard label="Total users" value={stats.total} />
+        <StatCard label="BizPilot users" value={stats.biz} />
+        <StatCard label="FounderPilot users" value={stats.founder} />
+        <StatCard label="Active users" value={stats.active} />
+      </div>
+
+      <Card title="Users table" description="Current users and quick status actions">
+        {!loaded ? <LoadingState label="Loading users..." /> : null}
+        {!hasUsers && loaded ? <EmptyState title="No users yet" message="Create your first user from the form below." /> : null}
+        {hasUsers ? (
+          <Table>
+            <THead>
+              <tr>
+                <th className="px-3 py-2">User</th>
+                <th className="px-3 py-2">Plan</th>
+                <th className="px-3 py-2">Status</th>
+                <th className="px-3 py-2">Subscription</th>
+                <th className="px-3 py-2">Actions</th>
+              </tr>
+            </THead>
+            <TBody>
+              {users.map((user) => (
+                <tr key={user.id} className="text-slate-200">
+                  <td className="px-3 py-3">
+                    <p className="font-medium">{user.name}</p>
+                    <p className="text-xs text-slate-400">{user.username} • {user.businessName}</p>
+                  </td>
+                  <td className="px-3 py-3">
+                    <Badge tone={user.plan === "founderpilot" ? "gold" : "jade"}>{user.plan}</Badge>
+                  </td>
+                  <td className="px-3 py-3">
+                    <Badge tone={user.status === "active" ? "jade" : "danger"}>{user.status}</Badge>
+                  </td>
+                  <td className="px-3 py-3 text-xs text-slate-300">{user.subscriptionStart} → {user.subscriptionEnd}</td>
+                  <td className="px-3 py-3">
+                    <div className="flex flex-wrap gap-1">
+                      <Button type="button" variant="ghost" onClick={() => updateStatus(user.id, "active")}>Active</Button>
+                      <Button type="button" variant="ghost" onClick={() => updateStatus(user.id, "expired")}>Expired</Button>
+                      <Button type="button" variant="ghost" onClick={() => updateStatus(user.id, "suspended")}>Suspend</Button>
+                    </div>
+                  </td>
+                </tr>
+              ))}
+            </TBody>
+          </Table>
+        ) : null}
+      </Card>
+
+      <Card title="Create user" description="Provision new BizPilot or FounderPilot account">
         <form className="grid gap-3 md:grid-cols-2" onSubmit={onSubmit}>
-          <input className="rounded-lg border border-emerald-200/15 bg-slate-900/60 px-3 py-2 text-sm" placeholder="Name" value={form.name} onChange={(e) => setForm((p) => ({ ...p, name: e.target.value }))} />
-          <input className="rounded-lg border border-emerald-200/15 bg-slate-900/60 px-3 py-2 text-sm" placeholder="Business name" value={form.businessName} onChange={(e) => setForm((p) => ({ ...p, businessName: e.target.value }))} />
-          <input className="rounded-lg border border-emerald-200/15 bg-slate-900/60 px-3 py-2 text-sm" placeholder="Email" value={form.email} onChange={(e) => setForm((p) => ({ ...p, email: e.target.value }))} />
-          <input className="rounded-lg border border-emerald-200/15 bg-slate-900/60 px-3 py-2 text-sm" placeholder="Phone" value={form.phone} onChange={(e) => setForm((p) => ({ ...p, phone: e.target.value }))} />
+          <Input placeholder="Name" value={form.name} onChange={(e) => setForm((p) => ({ ...p, name: e.target.value }))} />
+          <Input placeholder="Business name" value={form.businessName} onChange={(e) => setForm((p) => ({ ...p, businessName: e.target.value }))} />
+          <Input placeholder="Email" value={form.email} onChange={(e) => setForm((p) => ({ ...p, email: e.target.value }))} />
+          <Input placeholder="Phone" value={form.phone} onChange={(e) => setForm((p) => ({ ...p, phone: e.target.value }))} />
 
           <div className="flex gap-2">
-            <input className="w-full rounded-lg border border-emerald-200/15 bg-slate-900/60 px-3 py-2 text-sm" placeholder="Username" value={form.username} onChange={(e) => setForm((p) => ({ ...p, username: e.target.value }))} />
+            <Input className="w-full" placeholder="Username" value={form.username} onChange={(e) => setForm((p) => ({ ...p, username: e.target.value }))} />
             <Button type="button" variant="ghost" onClick={onGenerateUsername}>Generate</Button>
           </div>
           <div className="flex gap-2">
-            <input className="w-full rounded-lg border border-emerald-200/15 bg-slate-900/60 px-3 py-2 text-sm" placeholder="Password" value={form.password} onChange={(e) => setForm((p) => ({ ...p, password: e.target.value }))} />
+            <Input className="w-full" placeholder="Password" value={form.password} onChange={(e) => setForm((p) => ({ ...p, password: e.target.value }))} />
             <Button type="button" variant="ghost" onClick={onGeneratePassword}>Generate</Button>
           </div>
 
-          <select className="rounded-lg border border-emerald-200/15 bg-slate-900/60 px-3 py-2 text-sm" value={form.plan} onChange={(e) => setForm((p) => ({ ...p, plan: e.target.value as NewUserForm["plan"] }))}>
+          <Select value={form.plan} onChange={(e) => setForm((p) => ({ ...p, plan: e.target.value as NewUserForm["plan"] }))}>
             <option value="bizpilot">BizPilot</option>
             <option value="founderpilot">FounderPilot</option>
-          </select>
-          <select className="rounded-lg border border-emerald-200/15 bg-slate-900/60 px-3 py-2 text-sm" value={form.status} onChange={(e) => setForm((p) => ({ ...p, status: e.target.value as NewUserForm["status"] }))}>
+          </Select>
+          <Select value={form.status} onChange={(e) => setForm((p) => ({ ...p, status: e.target.value as NewUserForm["status"] }))}>
             <option value="active">Active</option>
             <option value="expired">Expired</option>
             <option value="suspended">Suspended</option>
-          </select>
+          </Select>
 
-          <input type="date" className="rounded-lg border border-emerald-200/15 bg-slate-900/60 px-3 py-2 text-sm" value={form.subscriptionStart} onChange={(e) => setForm((p) => ({ ...p, subscriptionStart: e.target.value }))} />
-          <input type="date" className="rounded-lg border border-emerald-200/15 bg-slate-900/60 px-3 py-2 text-sm" value={form.subscriptionEnd} onChange={(e) => setForm((p) => ({ ...p, subscriptionEnd: e.target.value }))} />
+          <Input type="date" value={form.subscriptionStart} onChange={(e) => setForm((p) => ({ ...p, subscriptionStart: e.target.value }))} />
+          <Input type="date" value={form.subscriptionEnd} onChange={(e) => setForm((p) => ({ ...p, subscriptionEnd: e.target.value }))} />
 
-          <textarea className="md:col-span-2 rounded-lg border border-emerald-200/15 bg-slate-900/60 px-3 py-2 text-sm" placeholder="Notes" value={form.notes} onChange={(e) => setForm((p) => ({ ...p, notes: e.target.value }))} />
+          <Textarea className="md:col-span-2" placeholder="Notes" value={form.notes} onChange={(e) => setForm((p) => ({ ...p, notes: e.target.value }))} />
 
           <div className="md:col-span-2">
             <Button type="submit">Save User</Button>
           </div>
         </form>
-        {error ? <p className="mt-3 text-sm text-rose-300">{error}</p> : null}
-        {success ? <p className="mt-3 text-sm text-emerald-300">{success}</p> : null}
+        {error ? <div className="mt-3"><Alert tone="error">{error}</Alert></div> : null}
+        {success ? <div className="mt-3"><Alert tone="success">{success}</Alert></div> : null}
         {createdCredential ? (
           <div className="mt-3 rounded-lg border border-emerald-300/20 bg-emerald-400/10 p-3 text-sm">
             <p>Generated login credentials:</p>
@@ -164,23 +231,6 @@ export default function AdminUsersPage() {
             <p>Password: <span className="font-semibold">{createdCredential.password}</span></p>
           </div>
         ) : null}
-      </Card>
-
-      <Card title="Users" description="Current mock users list for V1 admin management.">
-        {!hasUsers ? <p className="text-sm text-slate-300">No users yet. Create first user above.</p> : null}
-        <div className="space-y-2">
-          {users.map((user) => (
-            <div key={user.id} className="rounded-xl border border-emerald-200/15 bg-slate-900/40 p-3">
-              <p className="text-sm font-semibold text-emerald-300">{user.name} ({user.username})</p>
-              <p className="text-xs text-slate-300">{user.businessName} • {user.plan} • {user.status}</p>
-              <div className="mt-2 flex flex-wrap gap-2">
-                <Button type="button" variant="ghost" onClick={() => updateStatus(user.id, "active")}>Set Active</Button>
-                <Button type="button" variant="ghost" onClick={() => updateStatus(user.id, "expired")}>Set Expired</Button>
-                <Button type="button" variant="ghost" onClick={() => updateStatus(user.id, "suspended")}>Set Suspended</Button>
-              </div>
-            </div>
-          ))}
-        </div>
       </Card>
     </div>
   );

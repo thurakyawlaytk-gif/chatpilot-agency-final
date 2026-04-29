@@ -2,7 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
 import { hashPassword } from "@/lib/auth/password";
 import { requireAdmin } from "@/lib/auth/api-guards";
-import { deleteUser, findUserById, updateUser } from "@/lib/users/mock-store";
+import { deleteUser, findUserById, updateUser } from "@/db/repositories/users";
 
 const patchSchema = z.object({
   name: z.string().min(2).optional(),
@@ -17,7 +17,9 @@ const patchSchema = z.object({
   password: z.string().min(8).optional(),
 });
 
-function sanitizeUser(user: NonNullable<ReturnType<typeof findUserById>>) {
+type UserRecord = NonNullable<Awaited<ReturnType<typeof findUserById>>>;
+
+function sanitizeUser(user: UserRecord) {
   const { passwordHash, ...safeUser } = user;
   return safeUser;
 }
@@ -30,7 +32,8 @@ export async function PATCH(
   if ("error" in guard) return guard.error;
   const { id } = await context.params;
 
-  if (!findUserById(id)) {
+  const existing = await findUserById(id);
+  if (!existing) {
     return NextResponse.json({ error: "User not found" }, { status: 404 });
   }
 
@@ -40,7 +43,7 @@ export async function PATCH(
   }
 
   const { password, ...rest } = parsed.data;
-  const updated = updateUser(id, {
+  const updated = await updateUser(id, {
     ...rest,
     ...(password ? { passwordHash: await hashPassword(password) } : {}),
   });
@@ -60,7 +63,7 @@ export async function DELETE(
   if ("error" in guard) return guard.error;
   const { id } = await context.params;
 
-  const removed = deleteUser(id);
+  const removed = await deleteUser(id);
   if (!removed) {
     return NextResponse.json({ error: "User not found" }, { status: 404 });
   }

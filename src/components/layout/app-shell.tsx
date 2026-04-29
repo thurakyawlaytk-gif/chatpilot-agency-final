@@ -1,5 +1,10 @@
+"use client";
+
 import Link from "next/link";
 import { ReactNode } from "react";
+import { usePathname } from "next/navigation";
+import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
 
 type AppShellProps = {
   title: string;
@@ -8,6 +13,7 @@ type AppShellProps = {
 };
 
 export function AppShell({ title, role, children }: AppShellProps) {
+  const pathname = usePathname();
   const userLinks = [
     { href: "/app", label: "Overview" },
     { href: "/app/bizpilot", label: "BizPilot" },
@@ -27,21 +33,72 @@ export function AppShell({ title, role, children }: AppShellProps) {
     "/admin/conversations",
     "/admin/settings",
   ];
-  const links = role === "admin" ? adminLinks.map((href) => ({ href, label: href.replace("/admin/", "").replace("/admin", "overview") })) : userLinks;
+  const links =
+    role === "admin"
+      ? adminLinks.map((href) => ({ href, label: href.replace("/admin/", "").replace("/admin", "overview") }))
+      : userLinks;
 
   return (
-    <div className="mx-auto grid min-h-screen max-w-7xl grid-cols-1 gap-4 p-4 md:grid-cols-[260px_1fr]">
-      <aside className="glass-card p-4">
-        <p className="text-xs uppercase tracking-widest text-emerald-300/80">{title}</p>
-        <nav className="mt-4 space-y-1">
+    <div className="mx-auto min-h-screen max-w-[1400px] p-3 md:p-4">
+      <div className="grid gap-4 md:grid-cols-[260px_1fr]">
+        <aside className="glass-card h-fit p-4 md:sticky md:top-4">
+          <p className="text-xs uppercase tracking-[0.18em] text-emerald-300/80">{title}</p>
+          <p className="mt-1 text-sm text-slate-400">{role === "admin" ? "Control center" : "Workspace"}</p>
+          <nav className="mt-4 space-y-1">
+            {links.map((link) => {
+              const active = pathname === link.href;
+              return (
+                <Link
+                  key={link.href}
+                  href={link.href}
+                  className={`block rounded-lg px-3 py-2 text-sm capitalize transition ${
+                    active
+                      ? "bg-emerald-400/15 text-emerald-200 shadow-[inset_0_0_0_1px_rgba(127,242,204,0.2)]"
+                      : "text-slate-200 hover:bg-emerald-400/10"
+                  }`}
+                >
+                  {link.label}
+                </Link>
+              );
+            })}
+          </nav>
+          <div className="mt-4 rounded-xl border border-emerald-200/15 bg-slate-900/40 p-3">
+            <Badge tone={role === "admin" ? "gold" : "jade"}>
+              {role === "admin" ? "Admin session" : "Secure user session"}
+            </Badge>
+            <p className="mt-2 text-xs text-slate-400">
+              {role === "admin" ? "Manage users, prompts, and platform settings." : "Your plan controls AI model access."}
+            </p>
+          </div>
+        </aside>
+        <main className="space-y-4">
+          <header className="glass-card flex flex-wrap items-center justify-between gap-3 p-4">
+            <div>
+              <p className="text-sm text-slate-300">PilotHub by ChatPilot</p>
+              <h2 className="text-lg font-semibold">{title}</h2>
+            </div>
+            <form action={role === "admin" ? "/api/admin/logout" : "/api/auth/logout"} method="post">
+              <Button type="submit" variant="ghost">Sign out</Button>
+            </form>
+          </header>
+          <div>{children}</div>
+        </main>
+      </div>
+      <div className="glass-card fixed bottom-3 left-3 right-3 z-20 p-2 md:hidden">
+        <nav className="premium-scroll flex gap-2 overflow-x-auto">
           {links.map((link) => (
-            <Link key={link.href} href={link.href} className="block rounded-lg px-3 py-2 text-sm text-slate-200 hover:bg-emerald-400/10">
+            <Link
+              key={link.href}
+              href={link.href}
+              className={`whitespace-nowrap rounded-lg px-3 py-2 text-sm capitalize ${
+                pathname === link.href ? "bg-emerald-400/15 text-emerald-200" : "text-slate-200"
+              }`}
+            >
               {link.label}
             </Link>
           ))}
         </nav>
-      </aside>
-      <main>{children}</main>
+      </div>
     </div>
   );
 }

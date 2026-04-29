@@ -1,22 +1,39 @@
 import { Card } from "@/components/ui/card";
+import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
+import { SectionHeader } from "@/components/layout/page";
+import { Textarea } from "@/components/ui/input";
 import { getCurrentSession } from "@/lib/auth/request-session";
 
 export default async function BizPilotPage() {
   const session = await getCurrentSession();
   return (
     <div className="space-y-4">
+      <SectionHeader eyebrow="BizPilot" title="Practical business execution workspace" description="Structured guidance for growth, operations, and team execution." />
       <Card title="BizPilot Workspace" description="Execution guidance for Myanmar business operations.">
+        <div className="mb-3 flex items-center gap-2">
+          <Badge tone="jade">Plan: BizPilot</Badge>
+        </div>
         <p className="text-sm text-slate-300">
           Welcome {session?.name || session?.username}. Plan: <span className="font-semibold text-emerald-300">BizPilot</span>
         </p>
-        <textarea className="mt-3 min-h-28 w-full rounded-xl border border-emerald-200/15 bg-slate-900/50 p-3 text-sm" placeholder="Ask BizPilot about sales, hiring, operations, or pricing..." />
+        <Textarea className="mt-3" placeholder="Ask BizPilot about sales, hiring, operations, or pricing..." />
+        <div className="mt-3 flex flex-wrap gap-2">
+          <Button type="button">Ask BizPilot</Button>
+          <Button type="button" variant="ghost">Use quick template</Button>
+        </div>
         <div className="mt-3 rounded-xl border border-emerald-200/10 bg-slate-900/40 p-3 text-sm text-slate-300">
           Conversation placeholder: AI response stream will appear here.
         </div>
       </Card>
+      <div className="grid gap-3 md:grid-cols-3">
+        <Card title="Quick Action" description="Sales pipeline review" />
+        <Card title="Quick Action" description="Cashflow planning check" />
+        <Card title="Quick Action" description="Team task prioritization" />
+      </div>
       <Card title="FounderPilot (Locked Preview)" description="Upgrade to unlock founder strategy workflows.">
         <p className="text-sm text-slate-300">FounderPilot offers high-level strategic sessions and planning playbooks.</p>
-        <button className="mt-3 rounded-lg bg-amber-400/85 px-4 py-2 text-sm font-semibold text-slate-900 hover:bg-amber-300">Upgrade to FounderPilot</button>
+        <Button variant="gold" className="mt-3">Upgrade to FounderPilot</Button>
       </Card>
     </div>
   );

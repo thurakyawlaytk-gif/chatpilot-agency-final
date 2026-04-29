@@ -4,6 +4,8 @@ import { FormEvent, useState } from "react";
 import { useRouter } from "next/navigation";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
+import { Alert } from "@/components/ui/alert";
+import { Input } from "@/components/ui/input";
 
 export default function LoginPage() {
   const router = useRouter();
@@ -32,23 +34,16 @@ export default function LoginPage() {
   }
 
   return (
-    <main className="mx-auto flex min-h-[80vh] max-w-md items-center px-4">
-      <Card title="Login to PilotHub" description="Username and password authentication." className="w-full">
+    <main className="mx-auto flex min-h-[84vh] max-w-md items-center px-4">
+      <Card title="Welcome back to PilotHub" description="Secure login for BizPilot and FounderPilot." className="w-full">
+        <div className="mb-4">
+          <p className="text-xs uppercase tracking-[0.2em] text-emerald-300/80">ChatPilot</p>
+          <p className="mt-1 text-sm text-slate-400">Business AI guide for founders and operators</p>
+        </div>
         <form className="space-y-3" onSubmit={onSubmit}>
-          <input
-            className="w-full rounded-lg border border-emerald-200/15 bg-slate-900/60 px-3 py-2 text-sm"
-            placeholder="Username"
-            value={username}
-            onChange={(event) => setUsername(event.target.value)}
-          />
-          <input
-            className="w-full rounded-lg border border-emerald-200/15 bg-slate-900/60 px-3 py-2 text-sm"
-            placeholder="Password"
-            type="password"
-            value={password}
-            onChange={(event) => setPassword(event.target.value)}
-          />
-          {error ? <p className="text-sm text-rose-300">{error}</p> : null}
+          <Input placeholder="Username" value={username} onChange={(event) => setUsername(event.target.value)} />
+          <Input placeholder="Password" type="password" value={password} onChange={(event) => setPassword(event.target.value)} />
+          {error ? <Alert tone="error">{error}</Alert> : null}
           <Button type="submit" className="w-full">{loading ? "Signing in..." : "Sign in"}</Button>
         </form>
       </Card>

@@ -1,9 +1,11 @@
 import Link from "next/link";
+import { SectionHeader } from "@/components/layout/page";
 import { Card } from "@/components/ui/card";
-import { getUserStats } from "@/lib/users/mock-store";
+import { getUserStats } from "@/db/repositories/users";
+import { StatCard } from "@/components/ui/state";
 
-export default function AdminDashboardPage() {
-  const stats = getUserStats();
+export default async function AdminDashboardPage() {
+  const stats = await getUserStats();
   const items = [
     { label: "Total Users", value: stats.total },
     { label: "BizPilot Users", value: stats.bizpilot },
@@ -15,16 +17,12 @@ export default function AdminDashboardPage() {
 
   return (
     <div className="space-y-4">
-      <Card title="Admin Dashboard" description="Control center for users, plans, subscriptions, and AI operations.">
-        <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
-          {items.map((item) => (
-            <div key={item.label} className="rounded-xl border border-emerald-200/15 bg-slate-900/40 p-3">
-              <p className="text-xs uppercase tracking-wide text-slate-400">{item.label}</p>
-              <p className="mt-1 text-2xl font-semibold text-emerald-300">{item.value}</p>
-            </div>
-          ))}
-        </div>
-      </Card>
+      <SectionHeader eyebrow="Admin" title="PilotHub Control Center" description="Platform-wide visibility across users, plans, and operations." />
+      <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+        {items.map((item) => (
+          <StatCard key={item.label} label={item.label} value={item.value} />
+        ))}
+      </div>
       <Card title="Quick Links" description="Fast admin actions">
         <div className="flex flex-wrap gap-2">
           <Link href="/admin/users" className="rounded-lg border border-emerald-200/20 px-3 py-2 text-sm hover:bg-emerald-500/10">Manage Users</Link>
