@@ -4,12 +4,16 @@ import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { StatCard } from "@/components/ui/state";
+import { BrandLogo } from "@/components/branding/brand-logo";
 
 export default function LandingPage() {
   return (
     <main>
       <PageContainer>
         <section className="subtle-grid glass-card overflow-hidden p-8 md:p-10">
+          <div className="reveal-up mb-4">
+            <BrandLogo size="lg" glow="bizpilot" />
+          </div>
           <Badge tone="jade">Myanmar Business AI Guide Platform</Badge>
           <h1 className="heading-xl mt-4 max-w-3xl">
             PilotHub by ChatPilot for founders and business operators.
@@ -17,7 +21,7 @@ export default function LandingPage() {
           <p className="mt-4 max-w-2xl text-slate-300">
             BizPilot powers practical execution. FounderPilot delivers strategic decision support for CEOs and executive teams.
           </p>
-          <div className="mt-6 flex flex-wrap gap-3">
+          <div className="mt-6 flex flex-wrap gap-3 reveal-up">
             <Link href="/pricing"><Button>Explore Plans</Button></Link>
             <Link href="/apply"><Button variant="ghost">Apply for Access</Button></Link>
           </div>

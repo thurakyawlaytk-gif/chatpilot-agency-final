@@ -6,6 +6,7 @@ import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Alert } from "@/components/ui/alert";
 import { Input } from "@/components/ui/input";
+import { BrandLogo } from "@/components/branding/brand-logo";
 
 export default function LoginPage() {
   const router = useRouter();
@@ -37,7 +38,7 @@ export default function LoginPage() {
     <main className="mx-auto flex min-h-[84vh] max-w-md items-center px-4">
       <Card title="Welcome back to PilotHub" description="Secure login for BizPilot and FounderPilot." className="w-full">
         <div className="mb-4">
-          <p className="text-xs uppercase tracking-[0.2em] text-emerald-300/80">ChatPilot</p>
+          <BrandLogo size="md" glow="bizpilot" className="mb-2" />
           <p className="mt-1 text-sm text-slate-400">Business AI guide for founders and operators</p>
         </div>
         <form className="space-y-3" onSubmit={onSubmit}>

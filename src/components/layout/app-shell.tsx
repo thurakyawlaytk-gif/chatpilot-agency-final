@@ -5,14 +5,16 @@ import { ReactNode } from "react";
 import { usePathname } from "next/navigation";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import { BrandLogo } from "@/components/branding/brand-logo";
 
 type AppShellProps = {
   title: string;
   role: "user" | "admin";
+  accent?: "bizpilot" | "founderpilot" | "admin";
   children: ReactNode;
 };
 
-export function AppShell({ title, role, children }: AppShellProps) {
+export function AppShell({ title, role, accent = "bizpilot", children }: AppShellProps) {
   const pathname = usePathname();
   const userLinks = [
     { href: "/app", label: "Overview" },
@@ -42,6 +44,11 @@ export function AppShell({ title, role, children }: AppShellProps) {
     <div className="mx-auto min-h-screen max-w-[1400px] p-3 md:p-4">
       <div className="grid gap-4 md:grid-cols-[260px_1fr]">
         <aside className="glass-card h-fit p-4 md:sticky md:top-4">
+          <BrandLogo
+            size="sm"
+            glow={role === "admin" ? "admin" : accent}
+            className="mb-3"
+          />
           <p className="text-xs uppercase tracking-[0.18em] text-emerald-300/80">{title}</p>
           <p className="mt-1 text-sm text-slate-400">{role === "admin" ? "Control center" : "Workspace"}</p>
           <nav className="mt-4 space-y-1">
@@ -73,9 +80,12 @@ export function AppShell({ title, role, children }: AppShellProps) {
         </aside>
         <main className="space-y-4">
           <header className="glass-card flex flex-wrap items-center justify-between gap-3 p-4">
-            <div>
-              <p className="text-sm text-slate-300">PilotHub by ChatPilot</p>
+            <div className="flex items-center gap-3">
+              <BrandLogo size="sm" glow={role === "admin" ? "admin" : accent} showWordmark={false} />
+              <div>
+                <p className="text-sm text-slate-300">PilotHub by ChatPilot</p>
               <h2 className="text-lg font-semibold">{title}</h2>
+              </div>
             </div>
             <form action={role === "admin" ? "/api/admin/logout" : "/api/auth/logout"} method="post">
               <Button type="submit" variant="ghost">Sign out</Button>

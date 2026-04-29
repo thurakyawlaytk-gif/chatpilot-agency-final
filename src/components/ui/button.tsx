@@ -16,7 +16,7 @@ export function Button({ children, className = "", variant = "jade", type = "but
   return (
     <button
       type={type}
-      className={`rounded-xl px-4 py-2 text-sm font-semibold transition duration-200 hover:-translate-y-px ${variants[variant]} ${className}`}
+      className={`fast-interaction rounded-xl px-4 py-2 text-sm font-semibold hover:-translate-y-px ${variants[variant]} ${className}`}
       {...props}
     >
       {children}

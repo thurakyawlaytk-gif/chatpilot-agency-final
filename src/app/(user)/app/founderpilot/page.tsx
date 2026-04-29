@@ -5,6 +5,7 @@ import { Badge } from "@/components/ui/badge";
 import { Textarea } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 import { getCurrentSession } from "@/lib/auth/request-session";
+import { BrandLogo } from "@/components/branding/brand-logo";
 
 export default async function FounderPilotPage() {
   const session = await getCurrentSession();
@@ -28,6 +29,7 @@ export default async function FounderPilotPage() {
     <div className="space-y-4">
       <SectionHeader eyebrow="FounderPilot" title="Executive strategy cockpit" description="Premium decision support for founder-level planning." />
       <Card title="FounderPilot Workspace" description="Premium founder strategy cockpit." className="border-amber-300/35">
+        <BrandLogo size="sm" glow="founderpilot" className="mb-3" />
         <div className="mb-2">
           <Badge tone="gold">FounderPilot Premium</Badge>
         </div>

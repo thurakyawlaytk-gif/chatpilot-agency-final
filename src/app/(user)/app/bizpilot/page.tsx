@@ -4,6 +4,7 @@ import { Button } from "@/components/ui/button";
 import { SectionHeader } from "@/components/layout/page";
 import { Textarea } from "@/components/ui/input";
 import { getCurrentSession } from "@/lib/auth/request-session";
+import { BrandLogo } from "@/components/branding/brand-logo";
 
 export default async function BizPilotPage() {
   const session = await getCurrentSession();
@@ -11,6 +12,7 @@ export default async function BizPilotPage() {
     <div className="space-y-4">
       <SectionHeader eyebrow="BizPilot" title="Practical business execution workspace" description="Structured guidance for growth, operations, and team execution." />
       <Card title="BizPilot Workspace" description="Execution guidance for Myanmar business operations.">
+        <BrandLogo size="sm" glow="bizpilot" className="mb-3" />
         <div className="mb-3 flex items-center gap-2">
           <Badge tone="jade">Plan: BizPilot</Badge>
         </div>

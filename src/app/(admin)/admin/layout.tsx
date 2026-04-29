@@ -8,5 +8,5 @@ export default async function AdminLayout({ children }: { children: ReactNode })
   if (!session || session.role !== "admin") {
     redirect("/admin/login");
   }
-  return <AppShell title="Admin Panel" role="admin">{children}</AppShell>;
+  return <AppShell title="Admin Panel" role="admin" accent="admin">{children}</AppShell>;
 }

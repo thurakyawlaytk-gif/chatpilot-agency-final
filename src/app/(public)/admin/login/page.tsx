@@ -6,6 +6,7 @@ import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Alert } from "@/components/ui/alert";
 import { Input } from "@/components/ui/input";
+import { BrandLogo } from "@/components/branding/brand-logo";
 
 export default function AdminLoginPage() {
   const router = useRouter();
@@ -36,6 +37,7 @@ export default function AdminLoginPage() {
   return (
     <main className="mx-auto flex min-h-[84vh] max-w-md items-center px-4">
       <Card title="Admin Control Center" description="Internal access for ChatPilot operations." className="w-full border-amber-300/25">
+        <BrandLogo size="md" glow="admin" className="mb-3" />
         <div className="mb-4 rounded-xl border border-amber-300/20 bg-amber-400/10 px-3 py-2 text-xs text-amber-100">
           Restricted area: authorized admin users only.
         </div>
