@@ -1,6 +1,7 @@
 import { eq } from "drizzle-orm";
 import { db } from "@/db";
-import { plans } from "@/db/schema";
+import { plans, systemPrompts } from "@/db/schema";
+import { DEFAULT_BIZPILOT_PROMPT, DEFAULT_FOUNDERPILOT_PROMPT } from "@/lib/ai/prompts";
 
 async function upsertPlans() {
   const seedPlans = [
@@ -46,7 +47,46 @@ async function upsertPlans() {
   }
 }
 
+async function upsertSystemPrompts() {
+  const prompts = [
+    {
+      name: "BizPilot Gold System Prompt",
+      modelSlug: "bizpilot",
+      content: DEFAULT_BIZPILOT_PROMPT,
+      version: 1,
+      isActive: true,
+    },
+    {
+      name: "FounderPilot Gold System Prompt",
+      modelSlug: "founderpilot",
+      content: DEFAULT_FOUNDERPILOT_PROMPT,
+      version: 1,
+      isActive: true,
+    },
+  ] as const;
+
+  for (const p of prompts) {
+    const existing = await db.query.systemPrompts.findFirst({
+      where: eq(systemPrompts.modelSlug, p.modelSlug),
+    });
+    if (existing) {
+      await db
+        .update(systemPrompts)
+        .set({
+          name: p.name,
+          content: p.content,
+          isActive: true,
+          updatedAt: new Date(),
+        })
+        .where(eq(systemPrompts.id, existing.id));
+    } else {
+      await db.insert(systemPrompts).values(p);
+    }
+  }
+}
+
 upsertPlans()
+  .then(upsertSystemPrompts)
   .then(() => {
     console.log("Seed completed.");
     process.exit(0);
