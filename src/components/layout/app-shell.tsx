@@ -16,12 +16,11 @@ type AppShellProps = {
 
 export function AppShell({ title, role, accent = "bizpilot", children }: AppShellProps) {
   const pathname = usePathname();
+  const userChatHref = accent === "founderpilot" ? "/app/founderpilot" : "/app/bizpilot";
   const userLinks = [
-    { href: "/app", label: "Overview" },
-    { href: "/app/bizpilot", label: "BizPilot" },
-    { href: "/app/founderpilot", label: "FounderPilot" },
+    { href: "/app", label: "Home" },
+    { href: userChatHref, label: "Chat" },
     { href: "/app/profile", label: "Profile" },
-    { href: "/app/billing", label: "Billing" },
   ];
   const adminLinks = [
     "/admin",
@@ -50,7 +49,7 @@ export function AppShell({ title, role, accent = "bizpilot", children }: AppShel
             className="mb-3"
           />
           <p className="text-xs uppercase tracking-[0.18em] text-emerald-300/80">{title}</p>
-          <p className="mt-1 text-sm text-slate-400">{role === "admin" ? "Control center" : "Workspace"}</p>
+          <p className="mt-1 text-sm text-slate-400">{role === "admin" ? "Control center" : "Mobile-first workspace"}</p>
           <nav className="mt-4 space-y-1">
             {links.map((link) => {
               const active = pathname === link.href;
@@ -85,6 +84,7 @@ export function AppShell({ title, role, accent = "bizpilot", children }: AppShel
               <div>
                 <p className="text-sm text-slate-300">PilotHub</p>
                 <h2 className="text-lg font-semibold">{title}</h2>
+                <p className="text-xs text-slate-500">by ChatPilot</p>
               </div>
             </div>
             <form action={role === "admin" ? "/api/admin/logout" : "/api/auth/logout"} method="post">

@@ -20,10 +20,16 @@ export default async function BizPilotPage() {
           Welcome {session?.name || session?.username}. Plan: <span className="font-semibold text-emerald-300">BizPilot</span>
         </p>
         <PilotChatPanel
+          assistantName="BizPilot"
           endpoint="/api/ai/bizpilot"
-          placeholder="Ask BizPilot about sales, hiring, operations, or pricing..."
-          submitLabel="Ask BizPilot"
-          loadingLabel="BizPilot is thinking..."
+          placeholder="ဆိုင်လည်ပတ်မှု၊ ငွေစာရင်း၊ ဝန်ထမ်းစနစ် စတာတွေ မေးလို့ရပါတယ်..."
+          submitLabel="ပို့မယ်"
+          loadingLabel="BizPilot စဉ်းစားနေပါတယ်..."
+          quickPrompts={[
+            "ဆိုင်ကို ကိုယ်မပါဘဲ လည်ချင်တယ်",
+            "ဝန်ထမ်းစနစ် ဘယ်လိုဆောက်ရမလဲ",
+            "နေ့စဉ်ငွေစာရင်း ဘယ်လိုထိန်းရမလဲ",
+          ]}
         />
       </Card>
       <div className="grid gap-3 md:grid-cols-3">

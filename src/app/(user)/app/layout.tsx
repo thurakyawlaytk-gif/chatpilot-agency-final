@@ -11,5 +11,5 @@ export default async function UserAppLayout({ children }: { children: ReactNode 
   if (session.status !== "active") {
     redirect("/login?error=subscription");
   }
-  return <AppShell title="User Dashboard" role="user" accent={session.plan}>{children}</AppShell>;
+  return <AppShell title="PilotHub" role="user" accent={session.plan}>{children}</AppShell>;
 }
