@@ -50,17 +50,17 @@ async function upsertPlans() {
 async function upsertSystemPrompts() {
   const prompts = [
     {
-      name: "BizPilot Gold System Prompt",
+      name: "BizPilot Conversational System Prompt",
       modelSlug: "bizpilot",
       content: DEFAULT_BIZPILOT_PROMPT,
-      version: 1,
+      version: 2,
       isActive: true,
     },
     {
-      name: "FounderPilot Gold System Prompt",
+      name: "FounderPilot Conversational System Prompt",
       modelSlug: "founderpilot",
       content: DEFAULT_FOUNDERPILOT_PROMPT,
-      version: 1,
+      version: 2,
       isActive: true,
     },
   ] as const;

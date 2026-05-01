@@ -143,6 +143,65 @@ export function stripMarkdownForPlainText(text: string): string {
   return s.trim();
 }
 
+function splitLongParagraph(paragraph: string, maxChars = 140): string[] {
+  const trimmed = paragraph.trim();
+  if (trimmed.length <= maxChars) return [trimmed];
+  const parts = trimmed.split(/(?<=[။!?])/).map((p) => p.trim()).filter(Boolean);
+  if (parts.length <= 1) return [trimmed];
+
+  const chunks: string[] = [];
+  let current = "";
+  for (const p of parts) {
+    if (!current) {
+      current = p;
+      continue;
+    }
+    if ((current + " " + p).length <= maxChars) {
+      current = `${current} ${p}`;
+    } else {
+      chunks.push(current.trim());
+      current = p;
+    }
+  }
+  if (current) chunks.push(current.trim());
+  return chunks;
+}
+
+function ensureConversationFlow(text: string, model: AiModelSlug): string {
+  const normalized = stripMarkdownForPlainText(text)
+    .replace(/[ \t]+\n/g, "\n")
+    .replace(/\n{3,}/g, "\n\n")
+    .trim();
+
+  const rawParagraphs = normalized.split(/\n+/).map((p) => p.trim()).filter(Boolean);
+  const shapedParagraphs: string[] = [];
+  for (const p of rawParagraphs) {
+    const cleaned = p.replace(/^•\s*/g, "").trim();
+    const sub = splitLongParagraph(cleaned, 150);
+    for (const s of sub) shapedParagraphs.push(s);
+  }
+
+  const limited = shapedParagraphs.slice(0, model === "bizpilot" ? 8 : 9);
+  let out = limited.join("\n\n").trim();
+
+  const hasFollowUpQuestion = /[?？]\s*$/.test(out) || out.includes("မေးချင်တာ");
+  if (!hasFollowUpQuestion && out.length > 180) {
+    out +=
+      model === "bizpilot"
+        ? "\n\nဒီအခြေအနေမှာ ခင်ဗျားအတွက် အခက်ဆုံးနေရာက ဝန်ထမ်းပိုင်းလား၊ ငွေစာရင်းပိုင်းလား?"
+        : "\n\nဒီပြဿနာထဲမှာ အခုတစ်ချက်တည်း ရွေးရမယ်ဆိုရင် margin ကိုပဲပြင်မလား၊ operation ကိုပဲပြင်မလား?";
+  }
+
+  if (!out.includes("နောက်တစ်ဆင့်") && model === "bizpilot") {
+    out += "\n\nနောက်တစ်ဆင့် - ဒီနေ့ညနေမတိုင်ခင် ဝင်ငွေ၊ ကုန်ကျစရိတ်၊ လက်ကျန် stock ကို စာရွက်တစ်ရွက်ပေါ်မှာ ခွဲရေးပြီး ညှိကြည့်ပါ။";
+  }
+  if (!out.includes("Founder Note") && model === "founderpilot") {
+    out += "\n\nFounder Note - Founder တစ်ယောက်ရဲ့အနိုင်က အလုပ်များလုပ်တာမဟုတ်ဘဲ မှန်တဲ့စနစ်ကို မျှော်မှန်းပြီး တည်ဆောက်နိုင်တာပါ။";
+  }
+
+  return out;
+}
+
 async function callOpenAI(route: string, systemPrompt: string, userPrompt: string) {
   const { OPENAI_API_KEY, OPENAI_MODEL } = getServerEnv();
   if (isMissingOrPlaceholder(OPENAI_API_KEY)) {
@@ -275,6 +334,8 @@ const BIZPILOT_PERSONALITY_SUFFIX = `[BizPilot Personality Requirements]
 - အဖြေတစ်ခုလုံးကို လေ့လာသင်ကြားနိုင်အောင် ချိတ်ဆက်ရှင်းပြပါ။
 - chat လို တိုတိုပိုဒ်များနဲ့ ပြောပါ။ စာပိုဒ်ကြီးတုံး မလုပ်ပါနှင့်။
 - လိုအပ်သလို follow-up မေးခွန်း ၁ ချက် မေးပါ။
+- စာပိုဒ်တစ်ပိုဒ်ကို ၁-၃ လိုင်းအတွင်း ထိန်းပါ။
+- တစ်ခါတည်း အကုန်မချပြပါနှင့်။ ၂-၃ ချက်သာ ဦးစားပေးပါ။
 - အဆုံးတွင် "နောက်တစ်ဆင့်" ခေါင်းစဉ်ဖြင့် လက်တွေ့လုပ်ဆောင်နိုင်မည့် action တစ်ခု မဖြစ်မနေ ထည့်ပါ။
 `;
 
@@ -284,6 +345,8 @@ const FOUNDERPILOT_PERSONALITY_SUFFIX = `[FounderPilot Personality Requirements]
 - ရွေးချယ်စရာများထဲမှ အကောင်းဆုံးလမ်းကို ရွေးပေးပါ။
 - chat လို အပိုင်းတိုတိုနဲ့ ရေးပါ။ report လို မရှည်ပါနှင့်။
 - သင့်တော်ရင် strategic follow-up မေးခွန်း ၁ ချက် မေးပါ။
+- မေးခွန်းမရှင်းလင်းပါက clarifying question တစ်ချက်အရင်မေးပါ။
+- စာပိုဒ်တစ်ပိုဒ်ကို ၁-၃ လိုင်းအတွင်း ထိန်းပါ။
 - အဆုံးတွင် "Founder Note" ကို တိုတိုနှင့် မှတ်မိလွယ်လွယ် မဖြစ်မနေ ထည့်ပါ။
 `;
 
@@ -474,6 +537,8 @@ ${modelPersonalitySuffix}`
     "- Markdown မသုံးပါနှင့် (### ** # စသည် မထည့်ပါ)။ ခေါင်းစဉ်များကို မြန်မာစာဖြင့် ရိုးရှင်းစွာ သုံးပါ။",
     "- တိုတို၊ ဖတ်လို့လွယ်တဲ့ chat ပုံစံနဲ့ ရေးပါ။ စာပိုဒ်ကြီးတုံး မရေးပါနှင့်။",
     "- လက်တွေ့ကျပြီး generic မဖြစ်စေပါနှင့်။",
+    "- တစ်ခါတည်း အကုန်ရှင်းမပြပါနှင့်။ အဓိက ၂-၃ ချက်ကို ဦးစားပေးပါ။",
+    "- မေးခွန်းက ကျယ်လွန်းရင် အရင် concise အဖြေတိုပေးပြီး နောက်ဆုံးမှာ follow-up မေးခွန်း ၁ ချက်မေးပါ။",
     input.model === "bizpilot"
       ? "- BizPilot အဖြစ် ဆရာလို သင်ကြားပေးပါ။ သင့်လျော်ရင် မေးခွန်း ၁ ချက်မေးပြီး အဆုံးမှာ 'နောက်တစ်ဆင့်' ကို လက်တွေ့ action ဖြင့် ပေးပါ။"
       : "- FounderPilot အဖြစ် senior advisor လို တည်ငြိမ်ပြီး လိုသလို firm ဖြစ်ပါ။ သင့်လျော်ရင် strategic မေးခွန်း ၁ ချက်မေးပြီး အဆုံးမှာ 'Founder Note' ကို ပေးပါ။",
@@ -499,6 +564,8 @@ ${modelPersonalitySuffix}`
     });
     console.error("Gemini polish failed, falling back to OpenAI answer");
   }
+
+  finalAnswer = ensureConversationFlow(finalAnswer, input.model);
 
   try {
     await createConversationMessage({
