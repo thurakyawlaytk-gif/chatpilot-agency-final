@@ -10,9 +10,9 @@ import {
   type AiModelSlug,
 } from "@/db/repositories/ai";
 
-const DEFAULT_GEMINI_MODEL = "gemini-1.5-flash";
+const DEFAULT_GEMINI_MODEL = "gemini-2.5-flash";
 /** If primary model returns HTTP error or empty text, try these in order (deduped). */
-const GEMINI_MODEL_FALLBACKS = ["gemini-2.0-flash", "gemini-1.5-flash"] as const;
+const GEMINI_MODEL_FALLBACKS = ["gemini-2.5-flash", "gemini-2.0-flash", "gemini-1.5-flash"] as const;
 
 type RunAiInput = {
   userId: string;
@@ -88,9 +88,30 @@ function normalizeGeminiModelId(raw: string | undefined): string {
   return m || DEFAULT_GEMINI_MODEL;
 }
 
-function buildGeminiModelTryList(envModel: string | undefined): string[] {
-  const primary = normalizeGeminiModelId(envModel);
-  const out: string[] = [primary];
+/** Strip `models/` prefix; return undefined if empty. */
+function normalizeGeminiModelIdOptional(raw: string | undefined): string | undefined {
+  let m = (raw ?? "").trim();
+  if (!m) return undefined;
+  if (m.toLowerCase().startsWith("models/")) {
+    m = m.slice("models/".length).trim();
+  }
+  return m || undefined;
+}
+
+function buildGeminiModelTryList(input: {
+  modelSlug: AiModelSlug;
+  bizpilotGeminiModel?: string;
+  founderpilotGeminiModel?: string;
+  sharedGeminiModel?: string;
+}): string[] {
+  const primaryRaw =
+    input.modelSlug === "bizpilot" ? input.bizpilotGeminiModel : input.founderpilotGeminiModel;
+  const primary = normalizeGeminiModelIdOptional(primaryRaw);
+  const shared = normalizeGeminiModelIdOptional(input.sharedGeminiModel);
+
+  const out: string[] = [];
+  if (primary && !out.includes(primary)) out.push(primary);
+  if (shared && !out.includes(shared)) out.push(shared);
   for (const fb of GEMINI_MODEL_FALLBACKS) {
     if (!out.includes(fb)) out.push(fb);
   }
@@ -250,16 +271,23 @@ OpenAI အဖြေ:
 `;
 
 /** Never throws; returns null to use OpenAI answer (already Myanmar-stripped). */
-async function polishWithGemini(route: string, rawText: string): Promise<string | null> {
-  const { GEMINI_API_KEY, GEMINI_MODEL } = getServerEnv();
+async function polishWithGemini(route: string, modelSlug: AiModelSlug, rawText: string): Promise<string | null> {
+  const { GEMINI_API_KEY, GEMINI_MODEL, BIZPILOT_GEMINI_MODEL, FOUNDERPILOT_GEMINI_MODEL } =
+    getServerEnv();
   if (isMissingOrPlaceholder(GEMINI_API_KEY)) {
     return null;
   }
 
-  const modelsToTry = buildGeminiModelTryList(GEMINI_MODEL);
+  const modelsToTry = buildGeminiModelTryList({
+    modelSlug,
+    bizpilotGeminiModel: BIZPILOT_GEMINI_MODEL,
+    founderpilotGeminiModel: FOUNDERPILOT_GEMINI_MODEL,
+    sharedGeminiModel: GEMINI_MODEL,
+  });
   let lastError = "unknown";
 
   for (const modelId of modelsToTry) {
+    console.error("[GEMINI_POLISH_MODEL]", { model: modelId, modelSlug });
     let res: Response;
     try {
       res = await fetch(
@@ -432,7 +460,7 @@ export async function runPilotAi(input: RunAiInput) {
 
   let finalAnswer = analysis;
   try {
-    const polished = await polishWithGemini(route, analysis);
+    const polished = await polishWithGemini(route, input.model, analysis);
     if (polished) finalAnswer = polished;
   } catch (error) {
     logAiStageError(route, "gemini_polish", error);
@@ -440,7 +468,11 @@ export async function runPilotAi(input: RunAiInput) {
     logGeminiPolishError({
       errorName: err.name,
       errorMessage: err.message,
-      model: normalizeGeminiModelId(getServerEnv().GEMINI_MODEL),
+      model: normalizeGeminiModelId(
+        input.model === "bizpilot"
+          ? getServerEnv().BIZPILOT_GEMINI_MODEL
+          : getServerEnv().FOUNDERPILOT_GEMINI_MODEL,
+      ),
     });
     console.error("Gemini polish failed, falling back to OpenAI answer");
   }
