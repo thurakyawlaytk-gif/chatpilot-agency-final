@@ -10,6 +10,10 @@ import {
   type AiModelSlug,
 } from "@/db/repositories/ai";
 
+const DEFAULT_GEMINI_MODEL = "gemini-1.5-flash";
+/** If primary model returns HTTP error or empty text, try these in order (deduped). */
+const GEMINI_MODEL_FALLBACKS = ["gemini-2.0-flash", "gemini-1.5-flash"] as const;
+
 type RunAiInput = {
   userId: string;
   model: AiModelSlug;
@@ -48,6 +52,10 @@ export function logAiStageError(route: string, stage: string, error: unknown) {
   });
 }
 
+function logGeminiPolishError(params: { errorName: string; errorMessage: string; model: string }) {
+  console.error("[GEMINI_POLISH_ERROR]", params);
+}
+
 /** Only pass through values that are valid PostgreSQL uuid syntax for Drizzle queries. */
 export function normalizeConversationIdForDb(raw: string | number | undefined): string | undefined {
   if (raw === undefined || raw === null) return undefined;
@@ -70,6 +78,25 @@ function isMissingOrPlaceholder(key: string | undefined | null) {
   );
 }
 
+/** Strip `models/` prefix if present; trim. */
+function normalizeGeminiModelId(raw: string | undefined): string {
+  let m = (raw ?? "").trim();
+  if (!m) return DEFAULT_GEMINI_MODEL;
+  if (m.toLowerCase().startsWith("models/")) {
+    m = m.slice("models/".length).trim();
+  }
+  return m || DEFAULT_GEMINI_MODEL;
+}
+
+function buildGeminiModelTryList(envModel: string | undefined): string[] {
+  const primary = normalizeGeminiModelId(envModel);
+  const out: string[] = [primary];
+  for (const fb of GEMINI_MODEL_FALLBACKS) {
+    if (!out.includes(fb)) out.push(fb);
+  }
+  return out;
+}
+
 function buildProfileContext(profile: Awaited<ReturnType<typeof getBusinessProfileByUserId>>) {
   if (!profile) return "Business profile: not provided yet.";
   return [
@@ -80,6 +107,19 @@ function buildProfileContext(profile: Awaited<ReturnType<typeof getBusinessProfi
     `Main problem: ${profile.mainProblem ?? "-"}`,
     `90-day goal: ${profile.goal90Days ?? "-"}`,
   ].join("\n");
+}
+
+/** UI does not render markdown — strip common markdown noise for plain Myanmar text. */
+export function stripMarkdownForPlainText(text: string): string {
+  let s = text;
+  s = s.replace(/\r\n/g, "\n");
+  s = s.replace(/^#{1,6}\s+/gm, "");
+  s = s.replace(/\*\*([^*]+)\*\*/g, "$1");
+  s = s.replace(/\*([^*]+)\*/g, "$1");
+  s = s.replace(/`([^`]+)`/g, "$1");
+  s = s.replace(/^\s*[-*]\s+/gm, "• ");
+  s = s.replace(/\n{3,}/g, "\n\n");
+  return s.trim();
 }
 
 async function callOpenAI(route: string, systemPrompt: string, userPrompt: string) {
@@ -98,7 +138,7 @@ async function callOpenAI(route: string, systemPrompt: string, userPrompt: strin
       },
       body: JSON.stringify({
         model: OPENAI_MODEL?.trim() || "gpt-4o-mini",
-        temperature: 0.4,
+        temperature: 0.35,
         messages: [
           { role: "system", content: systemPrompt },
           { role: "user", content: userPrompt },
@@ -145,90 +185,170 @@ async function callOpenAI(route: string, systemPrompt: string, userPrompt: strin
       502,
     );
   }
-  return content;
+  return stripMarkdownForPlainText(content);
 }
 
-function extractGeminiText(data: unknown): string | null {
-  if (!data || typeof data !== "object") return null;
+function extractGeminiText(data: unknown): { text: string | null; hint?: string } {
+  if (!data || typeof data !== "object") return { text: null, hint: "non_object_response" };
   const root = data as Record<string, unknown>;
+
+  const promptFeedback = root.promptFeedback;
+  if (promptFeedback && typeof promptFeedback === "object") {
+    const pf = promptFeedback as Record<string, unknown>;
+    const blockReason = pf.blockReason;
+    if (typeof blockReason === "string" && blockReason) {
+      return { text: null, hint: `promptFeedback.blockReason=${blockReason}` };
+    }
+  }
+
   const candidates = root.candidates;
-  if (!Array.isArray(candidates) || candidates.length === 0) return null;
+  if (!Array.isArray(candidates) || candidates.length === 0) {
+    return { text: null, hint: "no_candidates" };
+  }
   const first = candidates[0];
-  if (!first || typeof first !== "object") return null;
+  if (!first || typeof first !== "object") return { text: null, hint: "bad_candidate" };
   const cand = first as Record<string, unknown>;
+
+  const finishReason = cand.finishReason;
+
   const content = cand.content;
-  if (!content || typeof content !== "object") return null;
+  if (!content || typeof content !== "object") {
+    return { text: null, hint: "no_content" };
+  }
   const parts = (content as Record<string, unknown>).parts;
-  if (!Array.isArray(parts)) return null;
+  if (!Array.isArray(parts)) return { text: null, hint: "no_parts" };
+
   const chunks: string[] = [];
   for (const part of parts) {
-    if (part && typeof part === "object" && "text" in part) {
-      const t = (part as { text?: string }).text;
-      if (typeof t === "string" && t.trim()) chunks.push(t.trim());
+    if (!part || typeof part !== "object") continue;
+    const p = part as Record<string, unknown>;
+    if ("text" in p && typeof p.text === "string" && p.text.trim()) {
+      chunks.push(p.text.trim());
     }
   }
   const joined = chunks.join("\n").trim();
-  return joined || null;
+  if (joined) return { text: joined };
+  const fr =
+    typeof finishReason === "string" && finishReason ? `finishReason=${finishReason}` : "empty_parts_text";
+  return { text: null, hint: fr };
 }
 
-/** Never throws; returns null to signal “use OpenAI answer”. */
+const GEMINI_POLISH_INSTRUCTIONS = `သင်သည် လုပ်ငန်းအကြံပေးဘာသာပြန်နှင့် ပြင်ဆင်ရေးသားသူ ဖြစ်သည်။
+
+လုပ်ရပါမည်:
+၁) အောက်ပါ OpenAI အဖြေကို သဘာဝကျသော မြန်မာဘာသာသို့ ပြန်ဆိုပါ။
+၂) Markdown မသုံးပါနှင့်။ ### သို့ ** သို့ # စတဲ့ သင်္ကေတများကို ဖယ်ရှားပြီး စာသားသာဖြစ်အောင် ရေးပါ။
+၃) ဖွဲ့စည်းပုံကို သန့်ရှင်းစေပါ။ ခေါင်းစဉ်များကို မြန်မာဖြင့် သုံးပါ။ ဥပမာ —
+   အဓိကပြဿနာ
+   အကြောင်းရင်း
+   လုပ်ရန်အဆင့်များ
+   နောက် ၇ ရက် Plan
+   (အင်္ဂလိပ်ခေါင်းစဉ်များ မသုံးပါနှင့်။)
+၄) အဓိပ္ပါယ်နှင့် အချက်အလက်ကို ထိန်းသိမ်းပါ။ marketing fluff မထည့်ပါနှင့်။
+
+OpenAI အဖြေ:
+`;
+
+/** Never throws; returns null to use OpenAI answer (already Myanmar-stripped). */
 async function polishWithGemini(route: string, rawText: string): Promise<string | null> {
   const { GEMINI_API_KEY, GEMINI_MODEL } = getServerEnv();
   if (isMissingOrPlaceholder(GEMINI_API_KEY)) {
     return null;
   }
 
-  let res: Response;
-  try {
-    res = await fetch(
-      `https://generativelanguage.googleapis.com/v1beta/models/${GEMINI_MODEL?.trim() || "gemini-1.5-flash"}:generateContent?key=${GEMINI_API_KEY}`,
-      {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          contents: [
-            {
-              parts: [
-                {
-                  text: `Rewrite and polish this business answer in clear natural Myanmar language.
-Keep structure and meaning. Avoid excessive English. No marketing fluff.
+  const modelsToTry = buildGeminiModelTryList(GEMINI_MODEL);
+  let lastError = "unknown";
 
-Text:
-${rawText}`,
-                },
-              ],
+  for (const modelId of modelsToTry) {
+    let res: Response;
+    try {
+      res = await fetch(
+        `https://generativelanguage.googleapis.com/v1beta/models/${modelId}:generateContent?key=${GEMINI_API_KEY}`,
+        {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            contents: [
+              {
+                parts: [{ text: `${GEMINI_POLISH_INSTRUCTIONS}${rawText}` }],
+              },
+            ],
+            generationConfig: {
+              temperature: 0.3,
+              maxOutputTokens: 8192,
             },
-          ],
-        }),
-      },
-    );
-  } catch (error) {
-    logAiStageError(route, "gemini_polish", error);
-    console.error("Gemini polish failed, falling back to OpenAI answer");
-    return null;
+          }),
+        },
+      );
+    } catch (error) {
+      const err = error instanceof Error ? error : new Error(String(error));
+      lastError = err.message;
+      logGeminiPolishError({
+        errorName: err.name,
+        errorMessage: err.message,
+        model: modelId,
+      });
+      continue;
+    }
+
+    if (!res.ok) {
+      let detail = `HTTP ${res.status}`;
+      try {
+        const raw = await res.text();
+        if (raw) {
+          try {
+            const errBody = JSON.parse(raw) as { error?: { message?: string } };
+            if (errBody?.error?.message) detail = `${detail}: ${errBody.error.message}`;
+            else detail = `${detail}: ${raw.slice(0, 200)}`;
+          } catch {
+            detail = `${detail}: ${raw.slice(0, 200)}`;
+          }
+        }
+      } catch {
+        /* ignore */
+      }
+      lastError = detail;
+      logGeminiPolishError({
+        errorName: "GeminiHTTPError",
+        errorMessage: detail,
+        model: modelId,
+      });
+      continue;
+    }
+
+    let data: unknown;
+    try {
+      data = await res.json();
+    } catch (error) {
+      const err = error instanceof Error ? error : new Error(String(error));
+      lastError = err.message;
+      logGeminiPolishError({
+        errorName: err.name,
+        errorMessage: err.message,
+        model: modelId,
+      });
+      continue;
+    }
+
+    const { text, hint } = extractGeminiText(data);
+    if (text) {
+      return stripMarkdownForPlainText(text);
+    }
+    lastError = hint ?? "empty_extracted_text";
+    logGeminiPolishError({
+      errorName: "GeminiEmptyOrBlocked",
+      errorMessage: lastError,
+      model: modelId,
+    });
   }
 
-  if (!res.ok) {
-    logAiStageError(route, "gemini_polish_http", new Error(`HTTP ${res.status}`));
-    console.error("Gemini polish failed, falling back to OpenAI answer");
-    return null;
-  }
-
-  let data: unknown;
-  try {
-    data = await res.json();
-  } catch (error) {
-    logAiStageError(route, "gemini_polish_json", error);
-    console.error("Gemini polish failed, falling back to OpenAI answer");
-    return null;
-  }
-
-  const content = extractGeminiText(data);
-  if (!content) {
-    console.error("Gemini polish failed, falling back to OpenAI answer");
-    return null;
-  }
-  return content;
+  logGeminiPolishError({
+    errorName: "GeminiPolishExhausted",
+    errorMessage: lastError,
+    model: modelsToTry.join(" > "),
+  });
+  console.error("Gemini polish failed, falling back to OpenAI answer");
+  return null;
 }
 
 export async function runPilotAi(input: RunAiInput) {
@@ -287,7 +407,12 @@ export async function runPilotAi(input: RunAiInput) {
     );
   }
 
-  const systemPrompt = promptFromDb ?? getDefaultPrompt(input.model);
+  const baseSystem = promptFromDb ?? getDefaultPrompt(input.model);
+  const systemPrompt = promptFromDb
+    ? `${baseSystem.trim()}
+
+[လိုအပ်ချက်] အဖြေကို မြန်မာဘာသာသာဖြင့် ပေးပါ။ Markdown (### ** #) မသုံးပါနှင့်။ ခေါင်းစဉ်များကို မြန်မာဖြင့် ရေးပါ။`
+    : baseSystem;
   const transcript = recentMessages
     .map((m) => `${m.role === "assistant" ? "Assistant" : "User"}: ${m.content}`)
     .join("\n");
@@ -296,7 +421,11 @@ export async function runPilotAi(input: RunAiInput) {
     `Business profile:\n${buildProfileContext(profile)}`,
     `Recent conversation:\n${transcript || "No previous messages."}`,
     `Current question:\n${input.message}`,
-    "Return a practical structured answer.",
+    "ဖြေကြားချက် လိုအပ်ချက်:",
+    "- အဖြေအပြည့်အစုံကို မြန်မာဘာသာသာဖြင့် ရေးပါ။",
+    "- Markdown မသုံးပါနှင့် (### ** # စသည် မထည့်ပါ)။ ခေါင်းစဉ်များကို မြန်မာစာဖြင့် ရိုးရှင်းစွာ သုံးပါ။",
+    "- စာကြောင်းတိုများ၊ နံပါတ်စဉ်အဆင့်များ၊ လုပ်ငန်းစကားလုံးများကို မြန်မာဖြင့် ရှင်းပြပါ။",
+    "- လက်တွေ့ကျပြီး generic မဖြစ်စေပါနှင့်။",
   ].join("\n\n");
 
   const analysis = await callOpenAI(route, systemPrompt, userPrompt);
@@ -307,6 +436,12 @@ export async function runPilotAi(input: RunAiInput) {
     if (polished) finalAnswer = polished;
   } catch (error) {
     logAiStageError(route, "gemini_polish", error);
+    const err = error instanceof Error ? error : new Error(String(error));
+    logGeminiPolishError({
+      errorName: err.name,
+      errorMessage: err.message,
+      model: normalizeGeminiModelId(getServerEnv().GEMINI_MODEL),
+    });
     console.error("Gemini polish failed, falling back to OpenAI answer");
   }
 
