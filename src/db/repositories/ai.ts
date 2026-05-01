@@ -49,6 +49,43 @@ export async function listRecentConversationMessages(conversationId: string, lim
   return rows.reverse();
 }
 
+export async function listUserConversations(userId: string, modelSlug: AiModelSlug, limit = 30) {
+  return db.query.conversations.findMany({
+    where: and(eq(conversations.userId, userId), eq(conversations.modelSlug, modelSlug)),
+    orderBy: [desc(conversations.updatedAt), desc(conversations.createdAt)],
+    limit,
+  });
+}
+
+export async function getUserConversationById(userId: string, conversationId: string) {
+  return db.query.conversations.findFirst({
+    where: and(eq(conversations.id, conversationId), eq(conversations.userId, userId)),
+  });
+}
+
+export async function createConversationForUser(input: {
+  userId: string;
+  modelSlug: AiModelSlug;
+  title?: string;
+}) {
+  const [created] = await db
+    .insert(conversations)
+    .values({
+      userId: input.userId,
+      modelSlug: input.modelSlug,
+      title: input.title ?? null,
+    })
+    .returning();
+  return created;
+}
+
+export async function touchConversation(conversationId: string) {
+  await db
+    .update(conversations)
+    .set({ updatedAt: new Date() })
+    .where(eq(conversations.id, conversationId));
+}
+
 export async function createConversationMessage(input: {
   conversationId: string;
   role: AiMessageRole;
@@ -79,4 +116,17 @@ export async function getActiveSystemPrompt(modelSlug: AiModelSlug) {
     orderBy: [desc(systemPrompts.version), asc(systemPrompts.createdAt)],
   });
   return latest?.content ?? null;
+}
+
+export async function getActiveSystemPromptMeta(modelSlug: AiModelSlug) {
+  const active = await db.query.systemPrompts.findFirst({
+    where: and(eq(systemPrompts.modelSlug, modelSlug), eq(systemPrompts.isActive, true)),
+    orderBy: [desc(systemPrompts.version), desc(systemPrompts.updatedAt)],
+  });
+  if (!active) return null;
+  return {
+    name: active.name,
+    version: active.version,
+    content: active.content,
+  };
 }

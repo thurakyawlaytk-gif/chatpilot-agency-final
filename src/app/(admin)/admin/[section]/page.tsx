@@ -38,10 +38,17 @@ export default async function AdminSectionPage({ params }: Props) {
     const cards = [
       { modelSlug: "bizpilot" as const, label: "BizPilot System Prompt" },
       { modelSlug: "founderpilot" as const, label: "FounderPilot System Prompt" },
-      { modelSlug: "gemini_polish" as const, label: "Gemini Polish Prompt (Placeholder)" },
+      { modelSlug: "gemini-polish" as const, label: "Gemini Polish Prompt (Placeholder)" },
     ].map((item) => ({
       ...item,
-      active: activeBySlug.get(item.modelSlug) ?? null,
+      active:
+        activeBySlug.get(item.modelSlug === "gemini-polish" ? "gemini_polish" : item.modelSlug) ??
+        null,
+      promptSource: activeBySlug.get(
+        item.modelSlug === "gemini-polish" ? "gemini_polish" : item.modelSlug,
+      )
+        ? ("db_active" as const)
+        : ("fallback" as const),
     }));
 
     return (

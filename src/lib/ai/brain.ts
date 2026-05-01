@@ -3,10 +3,11 @@ import { getServerEnv } from "@/lib/env.server";
 import { getDefaultPrompt } from "./prompts";
 import {
   createConversationMessage,
-  getActiveSystemPrompt,
+  getActiveSystemPromptMeta,
   getBusinessProfileByUserId,
   getOrCreateConversation,
   listRecentConversationMessages,
+  touchConversation,
   type AiModelSlug,
 } from "@/db/repositories/ai";
 
@@ -50,6 +51,15 @@ export function logAiStageError(route: string, stage: string, error: unknown) {
     errorName: err.name,
     errorMessage: err.message,
   });
+}
+
+function logPromptSource(params: {
+  modelSlug: AiModelSlug;
+  source: "db" | "fallback";
+  promptName: string;
+  version: number | null;
+}) {
+  console.error("[PROMPT_SOURCE]", params);
 }
 
 function logGeminiPolishError(params: { errorName: string; errorMessage: string; model: string }) {
@@ -470,7 +480,7 @@ export async function runPilotAi(input: RunAiInput) {
       userId: input.userId,
       modelSlug: input.model,
       conversationId: normalizedConversationId,
-      title: input.message.slice(0, 120),
+      title: input.message.slice(0, 40),
     });
     conversationId = conversation.id;
   } catch (error) {
@@ -488,6 +498,7 @@ export async function runPilotAi(input: RunAiInput) {
       role: "user",
       content: input.message,
     });
+    await touchConversation(conversationId);
   } catch (error) {
     logAiStageError(route, "user_message_save", error);
     throw new PilotAiError(
@@ -499,12 +510,12 @@ export async function runPilotAi(input: RunAiInput) {
 
   let profile: Awaited<ReturnType<typeof getBusinessProfileByUserId>>;
   let recentMessages: Awaited<ReturnType<typeof listRecentConversationMessages>>;
-  let promptFromDb: string | null;
+  let promptFromDbMeta: Awaited<ReturnType<typeof getActiveSystemPromptMeta>>;
   try {
-    [profile, recentMessages, promptFromDb] = await Promise.all([
+    [profile, recentMessages, promptFromDbMeta] = await Promise.all([
       getBusinessProfileByUserId(input.userId),
-      listRecentConversationMessages(conversationId, 10),
-      getActiveSystemPrompt(input.model),
+      listRecentConversationMessages(conversationId, 8),
+      getActiveSystemPromptMeta(input.model),
     ]);
   } catch (error) {
     logAiStageError(route, "load_context", error);
@@ -515,10 +526,16 @@ export async function runPilotAi(input: RunAiInput) {
     );
   }
 
-  const baseSystem = promptFromDb ?? getDefaultPrompt(input.model);
+  const baseSystem = promptFromDbMeta?.content ?? getDefaultPrompt(input.model);
+  logPromptSource({
+    modelSlug: input.model,
+    source: promptFromDbMeta ? "db" : "fallback",
+    promptName: promptFromDbMeta?.name ?? `${input.model}_fallback_prompt`,
+    version: promptFromDbMeta?.version ?? null,
+  });
   const modelPersonalitySuffix =
     input.model === "bizpilot" ? BIZPILOT_PERSONALITY_SUFFIX : FOUNDERPILOT_PERSONALITY_SUFFIX;
-  const systemPrompt = promptFromDb
+  const systemPrompt = promptFromDbMeta
     ? `${baseSystem.trim()}
 
 [လိုအပ်ချက်] အဖြေကို မြန်မာဘာသာသာဖြင့် ပေးပါ။ Markdown (### ** #) မသုံးပါနှင့်။ ခေါင်းစဉ်များကို မြန်မာဖြင့် ရေးပါ။
@@ -573,6 +590,7 @@ ${modelPersonalitySuffix}`
       role: "assistant",
       content: finalAnswer,
     });
+    await touchConversation(conversationId);
   } catch (error) {
     logAiStageError(route, "assistant_message_save", error);
   }

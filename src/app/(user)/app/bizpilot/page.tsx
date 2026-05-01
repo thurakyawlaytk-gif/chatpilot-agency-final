@@ -20,6 +20,7 @@ export default async function BizPilotPage() {
           Welcome {session?.name || session?.username}. Plan: <span className="font-semibold text-emerald-300">BizPilot</span>
         </p>
         <PilotChatPanel
+          modelSlug="bizpilot"
           assistantName="BizPilot"
           endpoint="/api/ai/bizpilot"
           placeholder="ဆိုင်လည်ပတ်မှု၊ ငွေစာရင်း၊ ဝန်ထမ်းစနစ် စတာတွေ မေးလို့ရပါတယ်..."

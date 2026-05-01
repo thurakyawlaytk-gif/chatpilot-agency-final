@@ -35,6 +35,7 @@ export default async function FounderPilotPage() {
         </div>
         <p className="text-sm text-amber-200/90">Welcome {session?.name || session?.username}. Plan: FounderPilot</p>
         <PilotChatPanel
+          modelSlug="founderpilot"
           assistantName="FounderPilot"
           endpoint="/api/ai/founderpilot"
           placeholder="Strategy, profit, team system, scale plan စတာတွေကို တိုက်ရိုက်မေးလို့ရပါတယ်..."

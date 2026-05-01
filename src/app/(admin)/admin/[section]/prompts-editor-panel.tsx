@@ -14,9 +14,10 @@ type PromptRow = {
 };
 
 type PromptCard = {
-  modelSlug: "bizpilot" | "founderpilot" | "gemini_polish";
+  modelSlug: "bizpilot" | "founderpilot" | "gemini-polish";
   label: string;
   active: PromptRow | null;
+  promptSource?: "db_active" | "fallback";
 };
 
 type Props = {
@@ -33,7 +34,7 @@ function formatDate(value: string | Date | null | undefined) {
 const defaultNames: Record<PromptCard["modelSlug"], string> = {
   bizpilot: "BizPilot System Prompt",
   founderpilot: "FounderPilot System Prompt",
-  gemini_polish: "Gemini Polish Prompt",
+  "gemini-polish": "Gemini Polish Prompt",
 };
 
 export function PromptsEditorPanel({ initialCards }: Props) {
@@ -66,13 +67,19 @@ export function PromptsEditorPanel({ initialCards }: Props) {
   async function refreshCards() {
     const res = await fetch("/api/admin/prompts", { method: "GET" });
     const data = (await res.json()) as {
-      prompts?: Array<{ modelSlug: PromptCard["modelSlug"]; active: PromptRow | null }>;
+      prompts?: Array<{
+        modelSlug: PromptCard["modelSlug"];
+        active: PromptRow | null;
+        promptSource: "db_active" | "fallback";
+      }>;
     };
     if (!res.ok || !data.prompts) return;
     setCards((prev) =>
       prev.map((card) => {
         const updated = data.prompts?.find((p) => p.modelSlug === card.modelSlug);
-        return updated ? { ...card, active: updated.active } : card;
+        return updated
+          ? { ...card, active: updated.active, promptSource: updated.promptSource }
+          : card;
       }),
     );
   }
@@ -85,7 +92,7 @@ export function PromptsEditorPanel({ initialCards }: Props) {
     setMessages((prev) => ({ ...prev, [modelSlug]: "" }));
 
     try {
-      const res = await fetch("/api/admin/prompts", {
+      const res = await fetch("/api/admin/prompts/save", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
@@ -160,6 +167,7 @@ export function PromptsEditorPanel({ initialCards }: Props) {
               <p>prompt name: {active?.name || "-"}</p>
               <p>version: {active?.version ?? "-"}</p>
               <p>isActive: {active?.isActive ? "true" : "false"}</p>
+              <p>source: {card.promptSource || (active ? "db_active" : "fallback")}</p>
               <p className="sm:col-span-2">last updated: {formatDate(active?.updatedAt)}</p>
             </div>
 
