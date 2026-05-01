@@ -270,6 +270,19 @@ const GEMINI_POLISH_INSTRUCTIONS = `သင်သည် လုပ်ငန်း�
 OpenAI အဖြေ:
 `;
 
+const BIZPILOT_PERSONALITY_SUFFIX = `[BizPilot Personality Requirements]
+- ဆရာလို ပူပန်ပေးတဲ့ လမ်းညွှန်ပုံစံဖြင့် ရှင်းပြပါ။
+- အဖြေတစ်ခုလုံးကို လေ့လာသင်ကြားနိုင်အောင် ချိတ်ဆက်ရှင်းပြပါ။
+- အဆုံးတွင် "နောက်တစ်ဆင့်" ခေါင်းစဉ်ဖြင့် လက်တွေ့လုပ်ဆောင်နိုင်မည့် action တစ်ခု မဖြစ်မနေ ထည့်ပါ။
+`;
+
+const FOUNDERPILOT_PERSONALITY_SUFFIX = `[FounderPilot Personality Requirements]
+- senior advisor လို တည်ငြိမ်ပြီး မှန်ကန်သောလမ်းကို ပြပါ။
+- လိုအပ်သည့်နေရာတွင် မရိုင်းဘဲ မာမာလေး သတိပေးပါ။
+- ရွေးချယ်စရာများထဲမှ အကောင်းဆုံးလမ်းကို ရွေးပေးပါ။
+- အဆုံးတွင် "Founder Note" ကို တိုတိုနှင့် မှတ်မိလွယ်လွယ် မဖြစ်မနေ ထည့်ပါ။
+`;
+
 /** Never throws; returns null to use OpenAI answer (already Myanmar-stripped). */
 async function polishWithGemini(route: string, modelSlug: AiModelSlug, rawText: string): Promise<string | null> {
   const { GEMINI_API_KEY, GEMINI_MODEL, BIZPILOT_GEMINI_MODEL, FOUNDERPILOT_GEMINI_MODEL } =
@@ -436,10 +449,13 @@ export async function runPilotAi(input: RunAiInput) {
   }
 
   const baseSystem = promptFromDb ?? getDefaultPrompt(input.model);
+  const modelPersonalitySuffix =
+    input.model === "bizpilot" ? BIZPILOT_PERSONALITY_SUFFIX : FOUNDERPILOT_PERSONALITY_SUFFIX;
   const systemPrompt = promptFromDb
     ? `${baseSystem.trim()}
 
-[လိုအပ်ချက်] အဖြေကို မြန်မာဘာသာသာဖြင့် ပေးပါ။ Markdown (### ** #) မသုံးပါနှင့်။ ခေါင်းစဉ်များကို မြန်မာဖြင့် ရေးပါ။`
+[လိုအပ်ချက်] အဖြေကို မြန်မာဘာသာသာဖြင့် ပေးပါ။ Markdown (### ** #) မသုံးပါနှင့်။ ခေါင်းစဉ်များကို မြန်မာဖြင့် ရေးပါ။
+${modelPersonalitySuffix}`
     : baseSystem;
   const transcript = recentMessages
     .map((m) => `${m.role === "assistant" ? "Assistant" : "User"}: ${m.content}`)
@@ -454,6 +470,9 @@ export async function runPilotAi(input: RunAiInput) {
     "- Markdown မသုံးပါနှင့် (### ** # စသည် မထည့်ပါ)။ ခေါင်းစဉ်များကို မြန်မာစာဖြင့် ရိုးရှင်းစွာ သုံးပါ။",
     "- စာကြောင်းတိုများ၊ နံပါတ်စဉ်အဆင့်များ၊ လုပ်ငန်းစကားလုံးများကို မြန်မာဖြင့် ရှင်းပြပါ။",
     "- လက်တွေ့ကျပြီး generic မဖြစ်စေပါနှင့်။",
+    input.model === "bizpilot"
+      ? "- BizPilot အဖြစ် ဆရာလို သင်ကြားပေးပြီး အဆုံးမှာ 'နောက်တစ်ဆင့်' ကို လက်တွေ့ action ဖြင့် ပေးပါ။"
+      : "- FounderPilot အဖြစ် senior advisor လို သတိပေးချက်နှင့် လမ်းညွှန်ချက်ပေးပြီး အဆုံးမှာ 'Founder Note' ကို ပေးပါ။",
   ].join("\n\n");
 
   const analysis = await callOpenAI(route, systemPrompt, userPrompt);

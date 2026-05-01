@@ -52,8 +52,8 @@ export function BrandLogo({
       </div>
       {showWordmark ? (
         <div>
-          <p className="text-sm font-semibold leading-tight text-slate-100">PilotHub by ChatPilot</p>
-          <p className="text-xs text-slate-400">Founder & CEO CKO</p>
+          <p className="text-sm font-semibold leading-tight text-slate-100">PilotHub</p>
+          <p className="text-xs text-slate-400">by ChatPilot</p>
         </div>
       ) : null}
     </div>

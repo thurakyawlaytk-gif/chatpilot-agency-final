@@ -2,7 +2,7 @@ import type { MetadataRoute } from "next";
 
 export default function manifest(): MetadataRoute.Manifest {
   return {
-    name: "PilotHub by ChatPilot",
+    name: "PilotHub",
     short_name: "PilotHub",
     description: "Myanmar Business AI Guide Platform",
     start_url: "/",

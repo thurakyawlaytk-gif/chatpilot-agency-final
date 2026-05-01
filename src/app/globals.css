@@ -118,11 +118,11 @@ body {
 }
 
 .fast-interaction {
-  transition: transform 120ms ease, box-shadow 140ms ease, background-color 140ms ease, border-color 140ms ease;
+  transition: transform 130ms ease, box-shadow 160ms ease, background-color 140ms ease, border-color 140ms ease, opacity 120ms ease;
 }
 
 .fast-interaction:active {
-  transform: translateY(1px) scale(0.99);
+  transform: translateY(1px) scale(0.98);
 }
 
 .reveal-up {

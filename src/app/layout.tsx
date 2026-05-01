@@ -3,9 +3,9 @@ import "./globals.css";
 import { PwaProvider } from "@/components/theme/pwa-provider";
 
 export const metadata: Metadata = {
-  title: "PilotHub by ChatPilot",
+  title: "PilotHub",
   description: "Myanmar Business AI Guide Platform",
-  applicationName: "PilotHub by ChatPilot",
+  applicationName: "PilotHub",
 };
 
 export default function RootLayout({ children }: Readonly<{ children: React.ReactNode }>) {

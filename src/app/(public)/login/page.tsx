@@ -39,7 +39,7 @@ export default function LoginPage() {
       <Card title="Welcome back to PilotHub" description="Secure login for BizPilot and FounderPilot." className="w-full">
         <div className="mb-4">
           <BrandLogo size="md" glow="bizpilot" className="mb-2" />
-          <p className="mt-1 text-sm text-slate-400">Business AI guide for founders and operators</p>
+          <p className="mt-1 text-sm text-slate-400">by ChatPilot • Business AI guide for founders and operators</p>
         </div>
         <form className="space-y-3" onSubmit={onSubmit}>
           <Input placeholder="Username" value={username} onChange={(event) => setUsername(event.target.value)} />

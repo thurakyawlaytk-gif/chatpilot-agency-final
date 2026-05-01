@@ -58,7 +58,7 @@ export function AppShell({ title, role, accent = "bizpilot", children }: AppShel
                 <Link
                   key={link.href}
                   href={link.href}
-                  className={`block rounded-lg px-3 py-2 text-sm capitalize transition ${
+                  className={`fast-interaction block rounded-lg px-3 py-2 text-sm capitalize active:scale-[0.98] ${
                     active
                       ? "bg-emerald-400/15 text-emerald-200 shadow-[inset_0_0_0_1px_rgba(127,242,204,0.2)]"
                       : "text-slate-200 hover:bg-emerald-400/10"
@@ -83,8 +83,8 @@ export function AppShell({ title, role, accent = "bizpilot", children }: AppShel
             <div className="flex items-center gap-3">
               <BrandLogo size="sm" glow={role === "admin" ? "admin" : accent} showWordmark={false} />
               <div>
-                <p className="text-sm text-slate-300">PilotHub by ChatPilot</p>
-              <h2 className="text-lg font-semibold">{title}</h2>
+                <p className="text-sm text-slate-300">PilotHub</p>
+                <h2 className="text-lg font-semibold">{title}</h2>
               </div>
             </div>
             <form action={role === "admin" ? "/api/admin/logout" : "/api/auth/logout"} method="post">

@@ -1,5 +1,5 @@
 export const brand = {
-  appName: "PilotHub by ChatPilot",
+  appName: "PilotHub",
   company: "ChatPilot",
   founder: "CKO",
   colors: {
